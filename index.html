@@ -296,5 +296,155 @@ list.appendChild(card);
 });
 }
 </script>
+
+<div id="adminArea" hidden style="padding:20px;margin:15px;border:1px solid #ccc;border-radius:12px;background:#fff;color:#222;">
+  <h2>Yönetici Paneli</h2>
+  <button onclick="adminLoad()">Başvuruları Listele</button>
+  <button onclick="adminRequests()">Hizmet Talepleri</button>
+  <p id="adminStatus"></p>
+  <div id="adminList"></div>
+</div>
+
+<script>
+(() => {
+  const db = window.supabase.createClient(
+    "https://auwttfgegngloqqaweix.supabase.co",
+    "sb_publishable_AlTpTGir30m1fRokKA8drw_SHAhUibP"
+  );
+
+  const area = document.getElementById("adminArea");
+  const list = document.getElementById("adminList");
+  const status = document.getElementById("adminStatus");
+
+  async function checkAdmin() {
+    const { data, error } = await db.rpc("yonetici_mi");
+    area.hidden = !!error || data !== true;
+    if (area.hidden) {
+      list.replaceChildren();
+      status.textContent = "";
+    }
+    return !area.hidden;
+  }
+
+  function addText(parent, text) {
+    const p = document.createElement("p");
+    p.textContent = text;
+    parent.appendChild(p);
+  }
+
+  function addButton(parent, label, action) {
+    const b = document.createElement("button");
+    b.textContent = label;
+    b.style.margin = "5px";
+    b.onclick = action;
+    parent.appendChild(b);
+  }
+
+  async function updateWorker(id, values) {
+    if (!(await checkAdmin())) return;
+
+    if (values.durum === "onaylandi") {
+      if (!confirm("Ustanın iletişim bilgileri herkese açık olacak. Onaylıyor musunuz?")) return;
+    }
+
+    const { error } = await db
+      .from("ustalar")
+      .update(values)
+      .eq("id", id);
+
+    if (error) {
+      status.textContent = error.message;
+      return;
+    }
+
+    await window.adminLoad();
+    status.textContent = "İşlem tamamlandı.";
+  }
+
+  window.adminLoad = async function () {
+    if (!(await checkAdmin())) return;
+
+    list.replaceChildren();
+
+    const { data, error } = await db
+      .from("ustalar")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      status.textContent = error.message;
+      return;
+    }
+
+    status.textContent = "Toplam başvuru: " + data.length;
+
+    for (const u of data) {
+      const card = document.createElement("div");
+      card.style.cssText = "border:1px solid #ddd;padding:12px;margin:10px 0;border-radius:10px";
+
+      addText(card, u.ad_soyad);
+      addText(card, u.kategori + " - " + u.il + " / " + u.ilce);
+      addText(card, "Telefon: " + u.telefon);
+      addText(card, "WhatsApp: " + (u.whatsapp || "-"));
+      addText(card, u.aciklama || "");
+      addText(card, "Durum: " + u.durum);
+      addText(card, "Üyelik: " + u.uyelik);
+
+      addButton(card, "Onayla", () =>
+        updateWorker(u.id, { durum: "onaylandi" }));
+
+      addButton(card, "Reddet", () =>
+        updateWorker(u.id, { durum: "reddedildi" }));
+
+      addButton(card, "Beklemeye Al", () =>
+        updateWorker(u.id, { durum: "bekliyor" }));
+
+      addButton(card, "Premium Yap", () =>
+        updateWorker(u.id, { uyelik: "premium" }));
+
+      addButton(card, "Ücretsiz Yap", () =>
+        updateWorker(u.id, { uyelik: "ucretsiz" }));
+
+      list.appendChild(card);
+    }
+  };
+
+  window.adminRequests = async function () {
+    if (!(await checkAdmin())) return;
+
+    list.replaceChildren();
+
+    const { data, error } = await db
+      .from("hizmet_talepleri")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      status.textContent = error.message;
+      return;
+    }
+
+    status.textContent = "Toplam talep: " + data.length;
+
+    for (const t of data) {
+      const card = document.createElement("div");
+      card.style.cssText = "border:1px solid #ddd;padding:12px;margin:10px 0;border-radius:10px";
+
+      addText(card, t.kategori);
+      addText(card, t.il + " / " + t.ilce);
+      addText(card, t.aciklama);
+      addText(card, "Durum: " + t.durum);
+
+      list.appendChild(card);
+    }
+  };
+
+  db.auth.onAuthStateChange(() => {
+    setTimeout(checkAdmin, 0);
+  });
+
+  checkAdmin();
+})();
+</script>
 </body>
 </html>
