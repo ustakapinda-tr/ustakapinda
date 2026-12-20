@@ -1541,5 +1541,229 @@ loadWorkers = async function () {
   });
 })();
 </script>
+
+<script>
+(() => {
+  const button = document.createElement("button");
+  button.textContent = "👷 Usta Profilim";
+  button.onclick = () => openWorkerProfile();
+
+  document.querySelector("#account .card")
+    .appendChild(button);
+
+  const page = document.createElement("section");
+  page.id = "workerProfile";
+  page.className = "page";
+
+  page.innerHTML = `
+    <div class="card">
+      <h2>👷 Usta Profilim</h2>
+
+      <div id="myWorkerList"></div>
+
+      <button class="premium-button"
+        onclick="show('premium')">
+        🏅 Premium Üyelik
+      </button>
+
+      <button onclick="show('account')">
+        Hesabıma Dön
+      </button>
+    </div>
+  `;
+
+  document.querySelector("main").appendChild(page);
+
+  window.openWorkerProfile = async function() {
+    const user = await currentUser();
+
+    if (!user) {
+      show("account");
+      msg("Önce giriş yapmalısınız.");
+      return;
+    }
+
+    show("workerProfile");
+
+    const list = el("myWorkerList");
+    list.textContent = "Yükleniyor...";
+
+    const {data,error} = await db.from("ustalar")
+      .select("id,ad_soyad,kategori,il,ilce,telefon,whatsapp,aciklama,uyelik,durum")
+      .eq("user_id",user.id)
+      .order("id",{ascending:false});
+
+    list.replaceChildren();
+
+    if (error) {
+      list.textContent = "Profil yüklenemedi.";
+      return;
+    }
+
+    if (!data.length) {
+      list.textContent = "Henüz usta başvurunuz bulunmuyor.";
+
+      const apply = document.createElement("button");
+      apply.textContent = "🛠 Usta Başvurusu Yap";
+      apply.onclick = () => show("apply");
+      list.appendChild(apply);
+      return;
+    }
+
+    data.forEach(w => {
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const name = document.createElement("h2");
+      name.textContent = w.ad_soyad;
+
+      const info = document.createElement("p");
+      info.textContent = w.kategori + " • "
+        + w.il + " / " + w.ilce;
+
+      const status = document.createElement("p");
+
+      const states = {
+        bekliyor:"⏳ Onay bekliyor",
+        onaylandi:"✅ Onaylandı",
+        reddedildi:"❌ Reddedildi"
+      };
+
+      status.textContent = states[w.durum];
+
+      const membership = document.createElement("p");
+      membership.textContent = w.uyelik === "premium"
+        ? "🏅 Premium Üyelik"
+        : "Üyelik: Ücretsiz";
+
+      const rating = document.createElement("p");
+      rating.style.color = "#b68b16";
+      rating.textContent = "Puan yükleniyor...";
+
+      if (w.durum !== "onaylandi") {
+        rating.textContent = "Puan: Profil yayında değil";
+      } else {
+        db.from("yorumlar")
+          .select("puan")
+          .eq("usta_id",w.id)
+          .eq("durum","onaylandi")
+          .then(({data,error}) => {
+            if (error) {
+              rating.textContent = "Puan yüklenemedi.";
+              return;
+            }
+
+            if (!data.length) {
+              rating.textContent = "⭐ Henüz puan yok";
+              return;
+            }
+
+            const avg = data.reduce(
+              (sum,r) => sum+r.puan,0
+            ) / data.length;
+
+            rating.textContent = "⭐ " + avg.toFixed(1)
+              + " (" + data.length + " yorum)";
+          });
+      }
+
+      const form = document.createElement("form");
+
+      const phoneLabel = document.createElement("p");
+      phoneLabel.textContent = "Telefon numarası";
+
+      const phone = document.createElement("input");
+      phone.type = "tel";
+      phone.value = w.telefon || "";
+      phone.required = true;
+
+      const waLabel = document.createElement("p");
+      waLabel.textContent = "WhatsApp numarası";
+
+      const wa = document.createElement("input");
+      wa.type = "tel";
+      wa.value = w.whatsapp || "";
+      wa.required = true;
+
+      const descLabel = document.createElement("p");
+      descLabel.textContent = "Hizmet açıklaması";
+
+      const desc = document.createElement("textarea");
+      desc.value = w.aciklama || "";
+      desc.required = true;
+      desc.maxLength = 2000;
+
+      const notice = document.createElement("p");
+      notice.style.fontSize = "13px";
+      notice.textContent =
+        "Bilgileriniz değiştiğinde profiliniz yeniden yönetici onayına alınacaktır.";
+
+      const save = document.createElement("button");
+      save.type = "submit";
+      save.textContent = "Bilgilerimi Güncelle";
+
+      form.append(
+        phoneLabel,phone,
+        waLabel,wa,
+        descLabel,desc,
+        notice,save
+      );
+
+      form.onsubmit = async e => {
+        e.preventDefault();
+
+        const p = normalizePhone(phone.value);
+        const wp = normalizePhone(wa.value);
+
+        if (!p || !wp) {
+          msg("Geçerli telefon numaraları girin.");
+          return;
+        }
+
+        if (!desc.value.trim()) {
+          msg("Hizmet açıklaması boş olamaz.");
+          return;
+        }
+
+        if (!confirm(
+          "Bilgileriniz güncellensin mi?"
+        )) return;
+
+        save.disabled = true;
+
+        try {
+          const {data,error} = await db
+            .from("ustalar")
+            .update({
+              telefon:"+"+p,
+              whatsapp:wp,
+              aciklama:desc.value.trim()
+            })
+            .eq("id",w.id)
+            .eq("user_id",user.id)
+            .select("id,durum");
+
+          if (error || !data?.length) {
+            msg("Profil güncellenemedi.");
+            return;
+          }
+
+          await openWorkerProfile();
+          msg("Profil bilgileriniz güncellendi.");
+
+        } finally {
+          save.disabled = false;
+        }
+      };
+
+      card.append(
+        name,info,status,membership,rating,form
+      );
+
+      list.appendChild(card);
+    });
+  };
+})();
+</script>
 </body>
 </html>
