@@ -1294,5 +1294,129 @@ loadWorkers = async function () {
   };
 })();
 </script>
+
+<script>
+(() => {
+  const area = document.getElementById("adminArea");
+
+  const button = document.createElement("button");
+  button.textContent = "⭐ Yorumları Yönet";
+  button.onclick = () => adminReviews();
+
+  area.insertBefore(
+    button,
+    document.getElementById("adminStatus")
+  );
+
+  async function isAdmin() {
+    const {data,error} = await db.rpc("yonetici_mi");
+    return !error && data === true;
+  }
+
+  window.adminReviews = async function() {
+    const list = el("adminList");
+    const status = el("adminStatus");
+
+    list.replaceChildren();
+
+    if (!(await isAdmin())) {
+      status.textContent = "Yetkiniz bulunmuyor.";
+      return;
+    }
+
+    status.textContent = "Yorumlar yükleniyor...";
+
+    const {data,error} = await db.from("yorumlar")
+      .select("id,usta_id,puan,yorum,durum,created_at")
+      .order("created_at",{ascending:false});
+
+    if (error) {
+      status.textContent = error.message;
+      return;
+    }
+
+    status.textContent = data.length + " yorum bulundu.";
+
+    if (!data.length) {
+      list.textContent = "Henüz yorum bulunmuyor.";
+      return;
+    }
+
+    for (const r of data) {
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const {data:worker} = await db.from("ustalar")
+        .select("ad_soyad")
+        .eq("id",r.usta_id)
+        .maybeSingle();
+
+      const name = document.createElement("h3");
+      name.textContent = worker?.ad_soyad
+        || "Usta #" + r.usta_id;
+
+      const stars = document.createElement("div");
+      stars.className = "review-stars";
+      stars.textContent = "★".repeat(r.puan)
+        + "☆".repeat(5-r.puan);
+
+      const comment = document.createElement("p");
+      comment.textContent = r.yorum;
+
+      const state = document.createElement("p");
+      const states = {
+        bekliyor: "⏳ Onay bekliyor",
+        onaylandi: "✅ Onaylandı",
+        reddedildi: "❌ Reddedildi"
+      };
+
+      state.textContent = states[r.durum];
+
+      card.append(name,stars,comment,state);
+
+      const actions = [
+        ["✓ Onayla","onaylandi","#15803d"],
+        ["✕ Reddet","reddedildi","#dc2626"],
+        ["⏳ Beklemeye Al","bekliyor","#64748b"]
+      ];
+
+      actions.forEach(([label,value,color]) => {
+        const b = document.createElement("button");
+        b.textContent = label;
+        b.style.background = color;
+        b.style.color = "white";
+
+        b.onclick = async () => {
+          if (!(await isAdmin())) {
+            msg("Yetkiniz bulunmuyor.");
+            return;
+          }
+
+          b.disabled = true;
+
+          const {data,error} = await db
+            .from("yorumlar")
+            .update({durum:value})
+            .eq("id",r.id)
+            .select("id,durum");
+
+          if (error || !data?.length) {
+            msg("Yorum güncellenemedi.");
+            b.disabled = false;
+            return;
+          }
+
+          msg("Yorum durumu güncellendi.");
+          await adminReviews();
+        };
+
+        card.appendChild(b);
+      });
+
+      list.appendChild(card);
+    }
+  };
+})();
+</script>
 </body>
 </html>
