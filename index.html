@@ -696,5 +696,112 @@ header {
   document.head.appendChild(favicon);
 })();
 </script>
+
+<style>
+.premium-card {
+  border: 2px solid #d4af37 !important;
+  background: linear-gradient(
+    135deg, #fffdf4, #ffffff
+  ) !important;
+  box-shadow: 0 4px 18px #d4af3733 !important;
+}
+
+.premium-badge {
+  display: inline-block;
+  background: #f5d778;
+  color: #654700;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: bold;
+  margin-bottom: 8px;
+}
+</style>
+
+<script>
+loadWorkers = async function () {
+  const list = el("workerList");
+  list.textContent = "Yükleniyor...";
+
+  let query = db.from("ustalar")
+    .select("ad_soyad,kategori,il,ilce,telefon,whatsapp,aciklama,uyelik")
+    .eq("durum", "onaylandi")
+    .order("uyelik", { ascending: true })
+    .order("id", { ascending: false });
+
+  if (val("filterCity")) {
+    query = query.eq("il", val("filterCity"));
+  }
+
+  if (val("filterCategory")) {
+    query = query.eq("kategori", val("filterCategory"));
+  }
+
+  const { data, error } = await query;
+
+  list.replaceChildren();
+
+  if (error) {
+    list.textContent = error.message;
+    return;
+  }
+
+  if (!data.length) {
+    list.textContent =
+      "Henüz onaylanmış usta bulunmuyor.";
+    return;
+  }
+
+  data.forEach(w => {
+    const card = document.createElement("div");
+    card.className = "card";
+
+    if (w.uyelik === "premium") {
+      card.classList.add("premium-card");
+
+      const badge = document.createElement("span");
+      badge.className = "premium-badge";
+      badge.textContent = "🏅 PREMIUM USTA";
+      card.appendChild(badge);
+    }
+
+    const title = document.createElement("h3");
+    title.textContent = w.ad_soyad;
+    card.appendChild(title);
+
+    const info = document.createElement("p");
+    info.textContent =
+      w.kategori + " • " + w.il + " / " + w.ilce;
+    card.appendChild(info);
+
+    const desc = document.createElement("p");
+    desc.textContent = w.aciklama || "";
+    card.appendChild(desc);
+
+    const phone = normalizePhone(w.telefon || "");
+    const whatsapp = normalizePhone(w.whatsapp || "");
+
+    if (phone) {
+      const a = document.createElement("a");
+      a.className = "contact";
+      a.href = "tel:+" + phone;
+      a.textContent = "📞 Telefonla Ara";
+      card.appendChild(a);
+    }
+
+    if (whatsapp) {
+      const a = document.createElement("a");
+      a.className = "contact";
+      a.href = "https://wa.me/" + whatsapp;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.textContent = "WhatsApp";
+      card.appendChild(a);
+    }
+
+    list.appendChild(card);
+  });
+};
+</script>
 </body>
 </html>
