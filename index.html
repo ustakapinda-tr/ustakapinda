@@ -1418,5 +1418,128 @@ loadWorkers = async function () {
   };
 })();
 </script>
+
+<style>
+.search-extra {
+  margin: 10px 0;
+}
+.search-extra label {
+  display: block;
+  font-weight: bold;
+  margin: 8px 0;
+  color: #14243d;
+}
+</style>
+
+<script>
+(() => {
+  const districts = [
+    "Artuklu",
+    "Dargeçit",
+    "Derik",
+    "Kızıltepe",
+    "Mazıdağı",
+    "Midyat",
+    "Nusaybin",
+    "Ömerli",
+    "Savur",
+    "Yeşilli"
+  ];
+
+  const filters = document.createElement("div");
+  filters.className = "search-extra";
+
+  filters.innerHTML = `
+    <label for="filterDistrict">İlçe</label>
+    <input id="filterDistrict"
+      list="searchDistricts"
+      placeholder="Tüm ilçeler">
+
+    <datalist id="searchDistricts"></datalist>
+
+    <label for="filterName">Usta adı</label>
+    <input id="filterName"
+      type="search"
+      placeholder="Usta adıyla ara">
+  `;
+
+  el("filterCategory").after(filters);
+
+  function updateDistricts() {
+    const list = el("searchDistricts");
+    list.replaceChildren();
+
+    el("filterDistrict").value = "";
+
+    if (val("filterCity") === "Mardin") {
+      districts.forEach(name => {
+        const option = document.createElement("option");
+        option.value = name;
+        list.appendChild(option);
+      });
+    }
+  }
+
+  el("filterCity").addEventListener(
+    "change", updateDistricts
+  );
+
+  updateDistricts();
+
+  const originalLoad = loadWorkers;
+
+  loadWorkers = async function() {
+    await originalLoad();
+
+    const district = val("filterDistrict")
+      .toLocaleLowerCase("tr-TR");
+
+    const name = val("filterName")
+      .toLocaleLowerCase("tr-TR");
+
+    const list = el("workerList");
+    const cards = list.querySelectorAll(".card");
+
+    if (!cards.length) return;
+
+    let count = 0;
+
+    cards.forEach(card => {
+      const title = card.querySelector("h2");
+      const info = card.querySelector("p");
+
+      const workerName = (title?.textContent || "")
+        .toLocaleLowerCase("tr-TR");
+
+      const workerDistrict = (
+        (info?.textContent || "").split("/").pop()
+      ).trim().toLocaleLowerCase("tr-TR");
+
+      const match =
+        (!name || workerName.includes(name)) &&
+        (!district || workerDistrict.includes(district));
+
+      card.hidden = !match;
+
+      if (match) count++;
+    });
+
+    if (count === 0) {
+      const message = document.createElement("p");
+      message.textContent =
+        "Aramanıza uygun usta bulunamadı.";
+      list.appendChild(message);
+    }
+  };
+
+  el("filterName").addEventListener("search", () => {
+    loadWorkers();
+  });
+
+  el("filterName").addEventListener("keydown", e => {
+    if (e.key === "Enter") loadWorkers();
+  });
+})();
+</script>
 </body>
 </html>
