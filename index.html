@@ -1765,5 +1765,166 @@ loadWorkers = async function () {
   };
 })();
 </script>
+
+<script>
+(() => {
+  const button = document.createElement("button");
+  button.textContent = "👤 Müşteri Panelim";
+  button.onclick = () => openCustomerPanel();
+
+  document.querySelector("#account .card")
+    .appendChild(button);
+
+  const page = document.createElement("section");
+  page.id = "customerPanel";
+  page.className = "page";
+
+  page.innerHTML = `
+    <div class="card">
+      <h2>👤 Müşteri Panelim</h2>
+
+      <div id="customerStats"></div>
+
+      <button onclick="show('request')">
+        + Yeni Hizmet Talebi
+      </button>
+
+      <h2>📋 Taleplerim</h2>
+
+      <div id="myRequests"></div>
+
+      <button onclick="show('account')">
+        Hesabıma Dön
+      </button>
+    </div>
+  `;
+
+  document.querySelector("main").appendChild(page);
+
+  window.openCustomerPanel = async function() {
+    const user = await currentUser();
+
+    if (!user) {
+      show("account");
+      msg("Önce giriş yapmalısınız.");
+      return;
+    }
+
+    show("customerPanel");
+
+    const list = el("myRequests");
+    const stats = el("customerStats");
+
+    stats.textContent = "";
+    list.textContent = "Yükleniyor...";
+
+    const {data,error} = await db
+      .from("hizmet_talepleri")
+      .select("id,kategori,il,ilce,aciklama,durum,created_at")
+      .eq("user_id",user.id)
+      .order("id",{ascending:false});
+
+    list.replaceChildren();
+
+    if (error) {
+      list.textContent = "Talepler yüklenemedi.";
+      return;
+    }
+
+    const active = data.filter(
+      r => r.durum === "yeni"
+    ).length;
+
+    stats.textContent =
+      "Toplam talep: " + data.length +
+      " | Yeni talep: " + active;
+
+    if (!data.length) {
+      list.textContent =
+        "Henüz hizmet talebiniz bulunmuyor.";
+      return;
+    }
+
+    data.forEach(r => {
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const title = document.createElement("h2");
+      title.textContent = r.kategori;
+
+      const location = document.createElement("p");
+      location.textContent =
+        "📍 " + r.il + " / " + r.ilce;
+
+      const description = document.createElement("p");
+      description.textContent = r.aciklama;
+
+      const date = document.createElement("p");
+      date.textContent = "📅 " +
+        new Date(r.created_at)
+          .toLocaleDateString("tr-TR");
+
+      const status = document.createElement("p");
+
+      const states = {
+        yeni: "⏳ Yeni talep",
+        iptal: "❌ İptal edildi",
+        tamamlandi: "✅ Tamamlandı"
+      };
+
+      status.textContent =
+        states[r.durum] || r.durum;
+
+      status.style.fontWeight = "bold";
+
+      card.append(
+        title,location,description,date,status
+      );
+
+      if (r.durum === "yeni") {
+        const cancel = document.createElement("button");
+
+        cancel.textContent = "Talebi İptal Et";
+        cancel.style.background = "#dc2626";
+        cancel.style.color = "#ffffff";
+
+        cancel.onclick = async () => {
+          if (!confirm(
+            "Bu hizmet talebini iptal etmek istiyor musunuz?"
+          )) return;
+
+          cancel.disabled = true;
+
+          try {
+            const {data,error} = await db
+              .from("hizmet_talepleri")
+              .update({durum:"iptal"})
+              .eq("id",r.id)
+              .eq("user_id",user.id)
+              .eq("durum","yeni")
+              .select("id,durum");
+
+            if (error || !data?.length) {
+              msg("Talep iptal edilemedi.");
+              return;
+            }
+
+            await openCustomerPanel();
+
+            msg("Hizmet talebiniz iptal edildi.");
+
+          } finally {
+            cancel.disabled = false;
+          }
+        };
+
+        card.appendChild(cancel);
+      }
+
+      list.appendChild(card);
+    });
+  };
+})();
+</script>
 </body>
 </html>
