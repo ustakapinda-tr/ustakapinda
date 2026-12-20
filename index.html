@@ -803,5 +803,110 @@ loadWorkers = async function () {
   });
 };
 </script>
+
+<style>
+.premium-offer {
+  background: linear-gradient(135deg,#14243d,#263e60);
+  color: white;
+  padding: 24px;
+  border-radius: 20px;
+  margin: 15px 0;
+  text-align: center;
+}
+
+.premium-price {
+  font-size: 38px;
+  font-weight: 800;
+  color: #f5d778;
+}
+
+.premium-feature {
+  padding: 12px;
+  border-bottom: 1px solid #eee;
+  font-size: 16px;
+}
+
+.premium-button {
+  background: linear-gradient(135deg,#d4af37,#f5d778) !important;
+  color: #14243d !important;
+  font-weight: bold;
+}
+</style>
+
+<script>
+(() => {
+  const page = document.createElement("section");
+  page.id = "premium";
+  page.className = "page";
+
+  page.innerHTML = `
+    <div class="premium-offer">
+      <h2>🏅 UstaKapında Premium</h2>
+      <p>İşinizi daha fazla müşteriye tanıtın.</p>
+      <div class="premium-price">299 TL</div>
+      <p>Aylık üyelik</p>
+    </div>
+
+    <div class="card">
+      <h2>Premium Avantajları</h2>
+
+      <div class="premium-feature">
+        ✓ Aramalarda öncelikli sıralama
+      </div>
+
+      <div class="premium-feature">
+        ✓ Altın renkli Premium rozeti
+      </div>
+
+      <div class="premium-feature">
+        ✓ Özel profil çerçevesi
+      </div>
+
+      <div class="premium-feature">
+        ✓ Daha fazla görünürlük
+      </div>
+
+      <div class="premium-feature">
+        ✓ Komisyonsuz müşteri iletişimi
+      </div>
+
+      <button class="premium-button"
+        onclick="premiumPurchase()">
+        Premium Üye Ol
+      </button>
+
+      <p style="text-align:center;font-size:13px">
+        Ödeme sistemi yakında açılacaktır.
+        Şu anda ücret alınmamaktadır.
+      </p>
+
+      <button onclick="show('home')">
+        Ana Sayfaya Dön
+      </button>
+    </div>
+  `;
+
+  document.querySelector("main").appendChild(page);
+
+  const button = document.createElement("button");
+  button.className = "premium-button";
+  button.textContent = "🏅 Premium Üyelik";
+  button.onclick = () => show("premium");
+
+  document.getElementById("home").appendChild(button);
+
+  window.premiumPurchase = async function () {
+    const user = await currentUser();
+
+    if (!user) {
+      show("account");
+      msg("Premium üyelik için önce giriş yapın.");
+      return;
+    }
+
+    msg("Ödeme sistemi yakında açılacaktır. Şu anda ücret alınmamaktadır.");
+  };
+})();
+</script>
 </body>
 </html>
