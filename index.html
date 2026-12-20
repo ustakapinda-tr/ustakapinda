@@ -1926,5 +1926,123 @@ loadWorkers = async function () {
   };
 })();
 </script>
+
+<script>
+(() => {
+  const button = document.createElement("button");
+  button.textContent = "💬 Yorumlarım";
+  button.onclick = () => openMyReviews();
+
+  el("customerStats").after(button);
+
+  const page = document.createElement("section");
+  page.id = "myReviewsPage";
+  page.className = "page";
+
+  page.innerHTML = `
+    <div class="card">
+      <h2>💬 Yorumlarım</h2>
+      <p id="reviewStats"></p>
+      <div id="myReviewList"></div>
+      <button onclick="openCustomerPanel()">
+        Müşteri Panelime Dön
+      </button>
+    </div>
+  `;
+
+  document.querySelector("main").appendChild(page);
+
+  window.openMyReviews = async function() {
+    const user = await currentUser();
+
+    if (!user) {
+      show("account");
+      msg("Önce giriş yapmalısınız.");
+      return;
+    }
+
+    show("myReviewsPage");
+
+    const list = el("myReviewList");
+    const stats = el("reviewStats");
+
+    stats.textContent = "";
+    list.textContent = "Yükleniyor...";
+
+    const {data,error} = await db
+      .from("yorumlar")
+      .select("id,usta_id,puan,yorum,durum,created_at")
+      .eq("user_id",user.id)
+      .order("id",{ascending:false});
+
+    list.replaceChildren();
+
+    if (error) {
+      list.textContent = "Yorumlar yüklenemedi.";
+      return;
+    }
+
+    stats.textContent = "Toplam yorum: " + data.length;
+
+    if (!data.length) {
+      list.textContent = "Henüz yorumunuz bulunmuyor.";
+      return;
+    }
+
+    const ids = [...new Set(data.map(r => r.usta_id))];
+
+    const {data:workers} = await db
+      .from("ustalar")
+      .select("id,ad_soyad")
+      .in("id",ids);
+
+    const names = new Map(
+      (workers || []).map(w => [w.id,w.ad_soyad])
+    );
+
+    data.forEach(r => {
+      const card = document.createElement("div");
+      card.className = "card";
+
+      const name = document.createElement("h2");
+      name.textContent = names.get(r.usta_id)
+        || "Usta #" + r.usta_id;
+
+      const stars = document.createElement("p");
+      const score = Math.max(0,Math.min(5,Number(r.puan)||0));
+
+      stars.textContent =
+        "★".repeat(score) +
+        "☆".repeat(5-score) +
+        " (" + score + "/5)";
+
+      stars.style.color = "#d4a017";
+      stars.style.fontSize = "24px";
+
+      const comment = document.createElement("p");
+      comment.textContent = r.yorum;
+
+      const date = document.createElement("p");
+      date.textContent = "📅 " +
+        new Date(r.created_at)
+          .toLocaleDateString("tr-TR");
+
+      const status = document.createElement("p");
+
+      const states = {
+        bekliyor: "⏳ Onay bekliyor",
+        onaylandi: "✅ Yayınlandı",
+        reddedildi: "❌ Reddedildi"
+      };
+
+      status.textContent = states[r.durum] || r.durum;
+      status.style.fontWeight = "bold";
+
+      card.append(name,stars,comment,date,status);
+      list.appendChild(card);
+    });
+  };
+})();
+</script>
 </body>
 </html>
