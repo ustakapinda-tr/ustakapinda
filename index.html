@@ -600,5 +600,60 @@ a[href^="https://wa.me/"] {
   };
 })();
 </script>
+
+<style>
+#message:empty {
+  display: none !important;
+}
+
+#message:not(:empty) {
+  display: block !important;
+  position: fixed !important;
+  top: 20px !important;
+  left: 15px !important;
+  right: 15px !important;
+  z-index: 999999 !important;
+  background: #14243d !important;
+  color: white !important;
+  padding: 20px !important;
+  margin: 0 !important;
+  border: 2px solid #f97316;
+  border-radius: 15px;
+  text-align: center;
+  font-size: 17px;
+  font-weight: bold;
+  box-shadow: 0 5px 20px #0004;
+}
+
+#ustaNotification {
+  display: none !important;
+}
+</style>
+
+<script>
+(() => {
+  const message = document.getElementById("message");
+  let timer;
+
+  const observer = new MutationObserver(() => {
+    clearTimeout(timer);
+    if (message.textContent.trim()) {
+      timer = setTimeout(() => {
+        message.textContent = "";
+      }, 8000);
+    }
+  });
+
+  observer.observe(message, {
+    childList: true,
+    characterData: true,
+    subtree: true
+  });
+
+  message.addEventListener("click", () => {
+    message.textContent = "";
+  });
+})();
+</script>
 </body>
 </html>
