@@ -655,5 +655,46 @@ a[href^="https://wa.me/"] {
   });
 })();
 </script>
+
+<style>
+header .brand-logo {
+  display: block;
+  width: 145px;
+  height: 145px;
+  object-fit: contain;
+  margin: 0 auto;
+  border-radius: 22px;
+}
+
+header {
+  padding: 18px 12px;
+}
+</style>
+
+<script>
+(() => {
+  const logo = "421A75A3-6307-4336-B703-9BB22EB0E2B5.png";
+
+  const image = document.createElement("img");
+  image.src = logo;
+  image.alt = "UstaKapında";
+  image.className = "brand-logo";
+
+  image.onload = () => {
+    document.querySelector("header").replaceChildren(image);
+  };
+
+  const icon = document.createElement("link");
+  icon.rel = "apple-touch-icon";
+  icon.href = logo;
+  document.head.appendChild(icon);
+
+  const favicon = document.createElement("link");
+  favicon.rel = "icon";
+  favicon.type = "image/png";
+  favicon.href = logo;
+  document.head.appendChild(favicon);
+})();
+</script>
 </body>
 </html>
