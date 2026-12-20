@@ -908,5 +908,246 @@ loadWorkers = async function () {
   };
 })();
 </script>
+
+<style>
+.review-stars {
+  color: #d4a017;
+  font-size: 23px;
+  margin: 8px 0;
+}
+.review-item {
+  background: #f4f6fa;
+  padding: 12px;
+  margin: 8px 0;
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+}
+.review-button {
+  background: #14243d !important;
+  color: white !important;
+}
+</style>
+
+<script>
+(() => {
+  let selectedWorker = null;
+
+  const page = document.createElement("section");
+  page.id = "reviews";
+  page.className = "page";
+
+  page.innerHTML = `
+    <div class="card">
+      <h2>⭐ Ustayı Değerlendir</h2>
+      <h3 id="reviewWorker"></h3>
+      <div id="reviewList"></div>
+
+      <form id="reviewForm">
+        <h3>Puanınız</h3>
+        <select id="reviewRating" required>
+          <option value="5">★★★★★ Mükemmel</option>
+          <option value="4">★★★★ İyi</option>
+          <option value="3">★★★ Orta</option>
+          <option value="2">★★ Kötü</option>
+          <option value="1">★ Çok kötü</option>
+        </select>
+
+        <textarea id="reviewText"
+          placeholder="Deneyiminizi paylaşın"
+          minlength="3"
+          maxlength="1000"
+          required></textarea>
+
+        <p>Yorumunuz yönetici onayından sonra yayınlanacaktır.</p>
+
+        <button type="submit">Yorum Gönder</button>
+      </form>
+
+      <button onclick="show('workers')">
+        Ustalara Dön
+      </button>
+    </div>
+  `;
+
+  document.querySelector("main").appendChild(page);
+
+  async function getReviews(id) {
+    return await db.from("yorumlar")
+      .select("puan,yorum,created_at")
+      .eq("usta_id", id)
+      .eq("durum", "onaylandi")
+      .order("created_at", {ascending:false});
+  }
+
+  window.openReviews = async function(w) {
+    selectedWorker = w.id;
+    el("reviewWorker").textContent = w.ad_soyad;
+    el("reviewForm").reset();
+    show("reviews");
+
+    const list = el("reviewList");
+    list.textContent = "Yükleniyor...";
+
+    const {data,error} = await getReviews(w.id);
+
+    if (selectedWorker !== w.id) return;
+
+    list.replaceChildren();
+
+    if (error) {
+      list.textContent = "Yorumlar yüklenemedi.";
+      return;
+    }
+
+    if (!data.length) {
+      list.textContent = "Henüz yorum yapılmamış.";
+    }
+
+    data.forEach(r => {
+      const item = document.createElement("div");
+      item.className = "review-item";
+
+      const stars = document.createElement("div");
+      stars.className = "review-stars";
+      stars.textContent = "★".repeat(r.puan)
+        + "☆".repeat(5-r.puan);
+
+      const text = document.createElement("p");
+      text.textContent = r.yorum;
+
+      item.append(stars,text);
+      list.appendChild(item);
+    });
+  };
+
+  el("reviewForm").onsubmit = async e => {
+    e.preventDefault();
+
+    const user = await currentUser();
+
+    if (!user) {
+      show("account");
+      msg("Yorum yapmak için giriş yapın.");
+      return;
+    }
+
+    const {error} = await db.from("yorumlar").insert({
+      usta_id: selectedWorker,
+      user_id: user.id,
+      puan: Number(val("reviewRating")),
+      yorum: val("reviewText")
+    });
+
+    if (error) {
+      msg(error.code === "23505"
+        ? "Bu ustaya daha önce yorum yaptınız."
+        : "Yorum gönderilemedi.");
+      return;
+    }
+
+    e.target.reset();
+    msg("Yorumunuz alındı. Yönetici onayı bekleniyor.");
+  };
+
+  loadWorkers = async function() {
+    const list = el("workerList");
+    list.textContent = "Yükleniyor...";
+
+    let query = db.from("ustalar")
+      .select("id,ad_soyad,kategori,il,ilce,telefon,whatsapp,aciklama,uyelik")
+      .eq("durum","onaylandi")
+      .order("uyelik",{ascending:true})
+      .order("id",{ascending:false});
+
+    if (val("filterCity"))
+      query = query.eq("il",val("filterCity"));
+
+    if (val("filterCategory"))
+      query = query.eq("kategori",val("filterCategory"));
+
+    const {data,error} = await query;
+    list.replaceChildren();
+
+    if (error) {
+      list.textContent = error.message;
+      return;
+    }
+
+    if (!data.length) {
+      list.textContent = "Henüz onaylanmış usta bulunmuyor.";
+      return;
+    }
+
+    data.forEach(w => {
+      const card = document.createElement("div");
+      card.className = "card";
+
+      if (w.uyelik === "premium") {
+        card.classList.add("premium-card");
+        const badge = document.createElement("span");
+        badge.className = "premium-badge";
+        badge.textContent = "🏅 PREMIUM USTA";
+        card.appendChild(badge);
+      }
+
+      const name = document.createElement("h2");
+      name.textContent = w.ad_soyad;
+
+      const info = document.createElement("p");
+      info.textContent = w.kategori + " • "
+        + w.il + " / " + w.ilce;
+
+      const rating = document.createElement("div");
+      rating.className = "review-stars";
+      rating.textContent = "Puan yükleniyor...";
+
+      getReviews(w.id).then(({data,error}) => {
+        if (error) {
+          rating.textContent = "Puan yüklenemedi";
+          return;
+        }
+
+        if (!data.length) {
+          rating.textContent = "☆ Henüz puan yok";
+          return;
+        }
+
+        const avg = data.reduce(
+          (sum,r) => sum+r.puan,0
+        ) / data.length;
+
+        rating.textContent = "⭐ " + avg.toFixed(1)
+          + " (" + data.length + " yorum)";
+      });
+
+      const desc = document.createElement("p");
+      desc.textContent = w.aciklama || "";
+
+      const call = document.createElement("button");
+      call.textContent = "📞 Ara";
+      call.onclick = () => {
+        location.href = "tel:" +
+          w.telefon.replace(/[^\d+]/g,"");
+      };
+
+      const wa = document.createElement("button");
+      wa.textContent = "💬 WhatsApp";
+      wa.onclick = () => {
+        window.open("https://wa.me/" +
+          (w.whatsapp || w.telefon).replace(/\D/g,""),
+          "_blank","noopener,noreferrer");
+      };
+
+      const review = document.createElement("button");
+      review.className = "review-button";
+      review.textContent = "⭐ Yorumlar ve Değerlendirme";
+      review.onclick = () => openReviews(w);
+
+      card.append(name,info,rating,desc,call,wa,review);
+      list.appendChild(card);
+    });
+  };
+})();
+</script>
 </body>
 </html>
