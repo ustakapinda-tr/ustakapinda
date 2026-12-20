@@ -1,77 +1,300 @@
 
+
 <!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>UstaKapında</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{margin:0;font-family:Arial,sans-serif;background:#f5f7fa;color:#172033}
-header{background:#152b46;color:white;padding:22px;font-size:25px;font-weight:bold}
-main{max-width:800px;margin:auto;padding:18px}
-.hero{background:#152b46;color:white;padding:25px;border-radius:18px}
-select,input,button{width:100%;padding:14px;margin:6px 0;border-radius:10px;border:1px solid #ddd;font-size:16px}
-button{background:#ed791c;color:white;border:0;font-weight:bold;cursor:pointer}
-.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-.category{background:white;border-radius:14px;padding:22px 10px;text-align:center;box-shadow:0 2px 8px #0001;cursor:pointer}
-.emoji{font-size:32px;margin-bottom:10px}
-nav{position:fixed;bottom:0;background:white;width:100%;display:flex;justify-content:space-around;padding:15px 4px;border-top:1px solid #ddd}
-nav a{color:#152b46;text-decoration:none;font-size:12px;text-align:center}
-footer{text-align:center;padding:30px 0 90px;color:#777}
+body{margin:0;background:#f3f5f8;color:#152b46;font-family:Arial,sans-serif}
+header{background:#152b46;color:white;padding:22px;font-size:26px;font-weight:bold}
+main{max-width:800px;margin:auto;padding:16px 16px 100px}
+.hero{background:#152b46;color:white;padding:22px;border-radius:18px}
+input,select,textarea,button{width:100%;padding:13px;margin:6px 0;border:1px solid #ddd;border-radius:10px;font-size:16px}
+button{background:#ef791c;color:white;border:0;font-weight:bold;cursor:pointer}
+.card{background:white;padding:18px;margin:12px 0;border-radius:14px;box-shadow:0 2px 8px #0001}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.category{background:white;color:#152b46;padding:20px 5px;text-align:center}
+nav{position:fixed;bottom:0;width:100%;background:white;display:flex;box-shadow:0 -2px 10px #0001}
+nav button{background:white;color:#152b46;font-size:11px;margin:0;padding:14px 2px}
+.page{display:none}
+.active{display:block}
+.contact{display:block;background:#198754;color:white;text-decoration:none;text-align:center;padding:12px;margin-top:8px;border-radius:9px}
+#message{white-space:pre-wrap;color:#152b46}
 </style>
 </head>
 <body>
 <header>🛠 UstaKapında</header>
 <main>
-<section class="hero">
+<p id="message" role="status"></p>
+
+<section id="home" class="page active">
+<div class="hero">
 <h2>Aradığın usta kapında!</h2>
-<p>İhtiyacına uygun ustayı kolayca bul.</p>
-<select id="city">
-<option value="">İl seçiniz</option>
-<option>Mardin</option>
-<option>İstanbul</option>
-<option>Ankara</option>
-<option>İzmir</option>
-<option>Diyarbakır</option>
-<option>Şanlıurfa</option>
-</select>
-<input id="search" placeholder="Hangi hizmeti arıyorsunuz?" oninput="filterCategories()">
-</section>
+<p>Türkiye'nin usta ve müşteri buluşma noktası.</p>
+<button onclick="show('workers')">Hemen Usta Bul</button>
+</div>
 <h2>Hizmet kategorileri</h2>
 <div class="grid" id="categories"></div>
-<h2>Usta mısınız?</h2>
-<p>UstaKapında ailesine katılın.</p>
-<button onclick="notice()">Usta Ol</button>
-<footer>© 2026 UstaKapında</footer>
+<button onclick="show('apply')">Usta Ol</button>
+</section>
+
+<section id="workers" class="page">
+<h2>Ustalar</h2>
+<select id="filterCity" class="cities"></select>
+<select id="filterCategory" class="services"></select>
+<button onclick="loadWorkers()">Ustaları Listele</button>
+<div id="workerList"></div>
+</section>
+
+<section id="account" class="page">
+<div class="card">
+<h2>Üyelik ve Giriş</h2>
+<p id="sessionInfo"></p>
+<input id="email" type="email" placeholder="E-posta">
+<input id="password" type="password" placeholder="Şifre (en az 8 karakter)">
+<button onclick="register()">Üye Ol</button>
+<button onclick="login()">Giriş Yap</button>
+<button onclick="logout()">Çıkış Yap</button>
+</div>
+</section>
+
+<section id="apply" class="page">
+<div class="card">
+<h2>Usta Başvurusu</h2>
+<form id="applyForm">
+<input id="workerName" placeholder="Ad Soyad" required>
+<select id="workerCategory" class="services" required></select>
+<select id="workerCity" class="cities" required></select>
+<input id="workerDistrict" placeholder="İlçe" required>
+<input id="phone" type="tel" placeholder="05XXXXXXXXX" required>
+<input id="whatsapp" type="tel" placeholder="WhatsApp numarası" required>
+<textarea id="description" placeholder="Hizmet açıklaması" required></textarea>
+<p>Başvurunuz yönetici onayından sonra yayınlanacaktır. Onaylanan iletişim bilgileriniz herkese açık olacaktır.</p>
+<label><input type="checkbox" required style="width:auto"> İletişim bilgilerimin yayınlanmasını kabul ediyorum.</label>
+<button type="submit">Başvuru Gönder</button>
+</form>
+</div>
+</section>
+
+<section id="request" class="page">
+<div class="card">
+<h2>Hizmet Talebi Oluştur</h2>
+<form id="requestForm">
+<select id="requestCategory" class="services" required></select>
+<select id="requestCity" class="cities" required></select>
+<input id="requestDistrict" placeholder="İlçe" required>
+<textarea id="requestDescription" placeholder="İhtiyacınızı açıklayın" required></textarea>
+<button type="submit">Talep Gönder</button>
+</form>
+</div>
+</section>
 </main>
+
 <nav>
-<a href="#">🏠<br>Ana Sayfa</a>
-<a href="#categories">🧰<br>Kategoriler</a>
-<a href="#" onclick="notice();return false">👷<br>Ustalar</a>
-<a href="#" onclick="notice();return false">📝<br>Talep Oluştur</a>
+<button onclick="show('home')">🏠<br>Ana Sayfa</button>
+<button onclick="show('workers')">👷<br>Ustalar</button>
+<button onclick="show('request')">📝<br>Talep</button>
+<button onclick="show('apply')">🛠<br>Usta Ol</button>
+<button onclick="show('account')">👤<br>Hesabım</button>
 </nav>
+
 <script>
-const categories=[
-["⚡","Elektrikçi"],
-["🔧","Tesisatçı"],
-["🎨","Boyacı"],
-["❄️","Klima Servisi"],
-["🧹","Ev Temizliği"],
-["🚚","Nakliye"],
-["🪑","Mobilya Montajı"],
-["🔑","Çilingir"],
-["🔥","Kombi Servisi"],
-["🛠️","Genel Tamirat"]
+const db=window.supabase.createClient(
+"https://auwttfgegngloqqaweix.supabase.co",
+"sb_publishable_AlTpTGir30m1fRokKA8drw_SHAhUibP"
+);
+
+const cities="Adana,Adıyaman,Afyonkarahisar,Ağrı,Amasya,Ankara,Antalya,Artvin,Aydın,Balıkesir,Bilecik,Bingöl,Bitlis,Bolu,Burdur,Bursa,Çanakkale,Çankırı,Çorum,Denizli,Diyarbakır,Edirne,Elazığ,Erzincan,Erzurum,Eskişehir,Gaziantep,Giresun,Gümüşhane,Hakkari,Hatay,Isparta,Mersin,İstanbul,İzmir,Kars,Kastamonu,Kayseri,Kırklareli,Kırşehir,Kocaeli,Konya,Kütahya,Malatya,Manisa,Kahramanmaraş,Mardin,Muğla,Muş,Nevşehir,Niğde,Ordu,Rize,Sakarya,Samsun,Siirt,Sinop,Sivas,Tekirdağ,Tokat,Trabzon,Tunceli,Şanlıurfa,Uşak,Van,Yozgat,Zonguldak,Aksaray,Bayburt,Karaman,Kırıkkale,Batman,Şırnak,Bartın,Ardahan,Iğdır,Yalova,Karabük,Kilis,Osmaniye,Düzce".split(",").sort((a,b)=>a.localeCompare(b,"tr"));
+
+const services=[
+"Elektrikçi","Tesisatçı","Boyacı",
+"Klima Servisi","Ev Temizliği","Nakliye",
+"Mobilya Montajı","Çilingir","Kombi Servisi",
+"Genel Tamirat"
 ];
-function filterCategories(){
-const q=document.getElementById("search").value.toLocaleLowerCase("tr");
-document.getElementById("categories").innerHTML=categories.filter(c=>c[1].toLocaleLowerCase("tr").includes(q)).map(c=>`<div class="category" onclick="notice()"><div class="emoji">${c[0]}</div>${c[1]}</div>`).join("");
+
+const icons=["⚡","🔧","🎨","❄️","🧹","🚚","🪑","🔑","🔥","🛠"];
+const el=id=>document.getElementById(id);
+const val=id=>el(id).value.trim();
+
+function msg(text){
+el("message").textContent=text;
+window.scrollTo(0,0);
 }
-function notice(){
-alert("Bu özellik yakında aktif olacak.");
+
+function show(id){
+document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+el(id).classList.add("active");
+window.scrollTo(0,0);
+if(id==="workers")loadWorkers();
 }
-filterCategories();
+
+function fill(selector,items,label){
+document.querySelectorAll(selector).forEach(s=>{
+s.add(new Option(label,""));
+items.forEach(item=>s.add(new Option(item,item)));
+});
+}
+
+fill(".cities",cities,"İl seçiniz");
+fill(".services",services,"Kategori seçiniz");
+
+services.forEach((s,i)=>{
+const b=document.createElement("button");
+b.className="category";
+b.textContent=icons[i]+" "+s;
+b.onclick=()=>{
+el("filterCategory").value=s;
+show("workers");
+};
+el("categories").appendChild(b);
+});
+
+async function currentUser(){
+const {data}=await db.auth.getUser();
+return data.user;
+}
+
+async function register(){
+if(val("password").length<8){
+msg("Şifre en az 8 karakter olmalı.");
+return;
+}
+const {error}=await db.auth.signUp({
+email:val("email"),
+password:val("password"),
+options:{emailRedirectTo:location.origin+location.pathname}
+});
+msg(error?error.message:"Kayıt isteği gönderildi. Gerekirse e-postanızı doğrulayın.");
+}
+
+async function login(){
+const {error}=await db.auth.signInWithPassword({
+email:val("email"),
+password:val("password")
+});
+msg(error?error.message:"Giriş başarılı.");
+}
+
+async function logout(){
+const {error}=await db.auth.signOut();
+msg(error?error.message:"Çıkış yapıldı.");
+}
+
+db.auth.onAuthStateChange((event,session)=>{
+el("sessionInfo").textContent=session?
+"Giriş yapıldı: "+session.user.email:
+"Henüz giriş yapılmadı.";
+});
+
+function normalizePhone(value){
+let n=value.replace(/\D/g,"");
+if(n.length===11&&n.startsWith("0"))n="90"+n.slice(1);
+if(n.length===10)n="90"+n;
+return /^90\d{10}$/.test(n)?n:null;
+}
+
+el("applyForm").onsubmit=async e=>{
+e.preventDefault();
+const user=await currentUser();
+if(!user){
+show("account");
+msg("Başvuru için önce giriş yapın.");
+return;
+}
+const phone=normalizePhone(val("phone"));
+const whatsapp=normalizePhone(val("whatsapp"));
+if(!phone||!whatsapp){
+msg("Geçerli bir Türkiye telefon numarası girin.");
+return;
+}
+const {error}=await db.from("ustalar").insert({
+user_id:user.id,
+ad_soyad:val("workerName"),
+kategori:val("workerCategory"),
+il:val("workerCity"),
+ilce:val("workerDistrict"),
+telefon:"+"+phone,
+whatsapp:whatsapp,
+aciklama:val("description")
+});
+if(error){msg(error.message);return;}
+e.target.reset();
+msg("Başvurunuz alındı. Yönetici onayı bekleniyor.");
+};
+
+el("requestForm").onsubmit=async e=>{
+e.preventDefault();
+const user=await currentUser();
+if(!user){
+show("account");
+msg("Talep oluşturmak için giriş yapın.");
+return;
+}
+const {error}=await db.from("hizmet_talepleri").insert({
+user_id:user.id,
+kategori:val("requestCategory"),
+il:val("requestCity"),
+ilce:val("requestDistrict"),
+aciklama:val("requestDescription")
+});
+if(error){msg(error.message);return;}
+e.target.reset();
+msg("Hizmet talebiniz oluşturuldu.");
+};
+
+async function loadWorkers(){
+const list=el("workerList");
+list.textContent="Yükleniyor...";
+let query=db.from("ustalar")
+.select("ad_soyad,kategori,il,ilce,telefon,whatsapp,aciklama,uyelik")
+.eq("durum","onaylandi");
+if(val("filterCity"))query=query.eq("il",val("filterCity"));
+if(val("filterCategory"))query=query.eq("kategori",val("filterCategory"));
+const {data,error}=await query;
+list.replaceChildren();
+if(error){list.textContent=error.message;return;}
+if(!data.length){
+list.textContent="Henüz onaylanmış usta bulunmuyor.";
+return;
+}
+data.forEach(w=>{
+const card=document.createElement("div");
+card.className="card";
+const title=document.createElement("h3");
+title.textContent=w.ad_soyad;
+card.appendChild(title);
+const info=document.createElement("p");
+info.textContent=w.kategori+" • "+w.il+" / "+w.ilce;
+card.appendChild(info);
+const desc=document.createElement("p");
+desc.textContent=w.aciklama||"";
+card.appendChild(desc);
+const phone=normalizePhone(w.telefon||"");
+const whatsapp=normalizePhone(w.whatsapp||"");
+if(phone){
+const a=document.createElement("a");
+a.className="contact";
+a.href="tel:+"+phone;
+a.textContent="📞 Telefonla Ara";
+card.appendChild(a);
+}
+if(whatsapp){
+const a=document.createElement("a");
+a.className="contact";
+a.href="https://wa.me/"+whatsapp;
+a.target="_blank";
+a.rel="noopener noreferrer";
+a.textContent="WhatsApp";
+card.appendChild(a);
+}
+list.appendChild(card);
+});
+}
 </script>
 </body>
 </html>
